@@ -34,16 +34,27 @@ links["2021"] = "https://www.kaggle.com/ajaypalsinghlo/world-happiness-report-20
 # Turn off warnings #
 #####################
 
-st.set_option('deprecation.showPyplotGlobalUse', False)
 
 
 
+
+#####################
+# Affichage des graphiques #
+#####################
+
+# Les fonctions de tracé dessinent sur la figure courante de Matplotlib ;
+# les versions récentes de Streamlit exigent qu'on leur passe la figure.
+def show_plot(fig=None, **kwargs):
+	if fig is None:
+		fig = plt.gcf()
+	st.pyplot(fig, **kwargs)
+	plt.close('all')
 
 ########################
 # Chargement des datas #
 ########################
 
-@st.cache
+@st.cache_data
 def load_csv(path):
 	return pd.read_csv('datas/'+path, index_col=0)
 
@@ -259,7 +270,7 @@ def plot_coefs(model, X_train=X_train, y_train=y_train, X_test=X_test, y_test=y_
 	fig = plt.figure(figsize=(16,5))
 	ax = fig.add_subplot(111)
 
-	if std != []:
+	if len(std) > 0:
 		ax.fill_between(np.arange(len(coef)), coef - std, coef + std, alpha=0.1, color='#186E8B')
 
 	ax.plot(coef, linewidth=4, color='#186E8B')
@@ -288,7 +299,6 @@ def plot_coefs(model, X_train=X_train, y_train=y_train, X_test=X_test, y_test=y_
 
 
 # Fonction pour afficher les erreurs pour 2 régions
-@st.cache(hash_funcs={plt.figure: lambda _: None})
 def plot_error(model, X_train=X_train, X_test=X_test, list_region=None):
 
   # Création du dataframe qui récupère les valeurs de y_test et de y_pred pour chaque pays, par région
@@ -343,13 +353,15 @@ def plot_error(model, X_train=X_train, X_test=X_test, list_region=None):
     
     count += 1;
 
+  return fig
+
 
 # Fonction pour afficher la carte des scores
 
 
 def plot_map2(year=2021):
 
-	world = geopandas.read_file(geopandas.datasets.get_path('naturalearth_lowres'))
+	world = geopandas.read_file('datas/naturalearth_lowres/naturalearth_lowres.shp')
 
 	# On se débarasse des petites iles et de l'antarctique
 	world = world[(world.pop_est>0) & (world.name!="Antarctica")]
@@ -390,7 +402,7 @@ def plot_map2(year=2021):
 	ax.spines["bottom"].set_visible(False)
 	ax.set_title('Le sentiment de bonheur noté par pays, en {}'.format(year), fontsize=14, color='k');
 
-	st.pyplot(fig)
+	show_plot(fig)
 
 
 
@@ -546,7 +558,7 @@ if page_selector == 'Exploration des données':
 	#hue = ['#186E8B' if (x < max(values)) else 'red' for x in values ]
 	sns.histplot(df['score'], color='#186E8B', bins=17, edgecolor='white');#, palette=clrs
 
-	st.pyplot(fig)
+	show_plot(fig)
 
 	st.markdown("###")
 
@@ -575,7 +587,7 @@ if page_selector == 'Exploration des données':
 		ax.spines["top"].set_visible(False)
 		sns.histplot(df[var], bins=10, color='#186E8B', edgecolor='white');
 
-	st.pyplot(fig)
+	show_plot(fig)
 
 
 	
@@ -596,7 +608,7 @@ if page_selector == 'Exploration des données':
 		ax.spines["top"].set_visible(False)
 		sns.histplot(df[var], bins=10, color='#186E8B', edgecolor='white');
 
-	st.pyplot(fig)
+	show_plot(fig)
 
 	st.markdown("###")
 
@@ -606,12 +618,12 @@ if page_selector == 'Exploration des données':
 
 	st.write("La heatmap suivante nous montre à quel point les variables sont correlées entre elles. Nous observons tout particulièrement le lien entre la variable cible et les variables *gdp_cap*, social_ et _health_. Et dans une moindre mesure avec _freedom_. À l'inverse, _trust_ et _generosity_ semblent n'avoir que peu d'influence sur la variable cible.")
 
-	corr = df.iloc[:,:9].corr()
+	corr = df.iloc[:,:9].corr(numeric_only=True)
 	fig = plt.figure(figsize=(12,4))
 	ax = fig.subplots()
 	g = sns.heatmap(corr, annot=True, cmap='viridis', fmt='.2f', annot_kws={"size": 12})
 	
-	st.pyplot(fig)
+	show_plot(fig)
 
 	st.markdown("###")
 
@@ -654,12 +666,12 @@ if page_selector == 'Modélisation':
 
 	st.markdown('#### Évaluation de la régression linéaire')
 	
-	st.pyplot(print_perf(model=lr))
+	show_plot(print_perf(model=lr))
 	st.write("Notre modèle semble relativement performant. Le coefficient de détermination (R2) est élevé. Mais la différence entre la note sur l'ensemble de test et sur l'ensemble d'entraînement suggère qu'il y a du sur-apprentissage. Ceci est confirmé par l'erreur quadratique moyenne (MSE) qui n'est pas convenable avec un écart assez important en défaveur de l'ensemble de test. Quant à la MAPE qui nous indique la moyenne d'erreur absolue en pourcentage, elle est assez forte et doit être améliorée.")
 	st.write(" ")
 
 	st.markdown('#### Coefficients utilisés pour chaque variable')
-	st.pyplot(plot_coefs(model=lr))
+	show_plot(plot_coefs(model=lr))
 	st.write("Comme nous pouvions nous y attendre, les coefficients appliqués à chaque variable sont plus grands pour nos 6 premières variables explicatives principales (i.e. hors régions). Cependant, il est aussi à noter que les coefficients appliqués aux régions peuvent être assez disparates.")
 	
 	st.write("#")
@@ -673,7 +685,7 @@ if page_selector == 'Modélisation':
 	st.write(" ")
 
 	st.markdown('#### Évaluation de la RFE')
-	st.pyplot(print_perf(model=rfe))
+	show_plot(print_perf(model=rfe))
 	#X_train.columns[rfe.support_].values
 	st.write("D'après la courbe précédente, nous avons 4 variables qui se détachent au-dessus de 0,6 en coefficients. La RFE confirme que les 4 variables les plus importantes sont bien 'gdp_cap', 'social', 'health' et 'freedom'. Et avec ces 4 variables, nous obtenons des scores plus serrés. Le sur-apprentissage a été sensiblement réduit. Mais la performance du modèle n’est pas totalement satisfaisante.")
 	st.write("Pour essayer de créer un modèle plus performant nous allons ensuite nous intéresser à Ridge.")
@@ -688,7 +700,7 @@ if page_selector == 'Modélisation':
 
 	# on affiche les résultats obtenus
 	st.markdown('#### Évaluation du modèle Ridge')
-	st.pyplot(print_perf(model=ridge2, 
+	show_plot(print_perf(model=ridge2, 
 		X_train=X_train.iloc[:,:4], y_train=y_train, 
 		X_test=X_test.iloc[:,0:4], y_test=y_test))
 
@@ -697,7 +709,7 @@ if page_selector == 'Modélisation':
 	st.write(" ")
 	
 	st.markdown('#### Coefficients utilisés pour chaque variable')
-	st.pyplot(plot_coefs(model=ridge2, 
+	show_plot(plot_coefs(model=ridge2, 
 		X_train=X_train.iloc[:,:4], y_train=y_train, 
 		X_test=X_test.iloc[:,0:4], y_test=y_test))
 	st.write("Ici, nous observons les coefficients utilisés sur les 4 premières variables.")
@@ -711,12 +723,12 @@ if page_selector == 'Modélisation':
 	st.write(" ")
 
 	st.markdown('#### Évaluation du modèle Lasso')
-	st.pyplot(print_perf(model=lasso_cv))
+	show_plot(print_perf(model=lasso_cv))
 	st.write(" ")
 	st.write(" ")
 
 	st.markdown('#### Coefficients utilisés pour chaque variable')
-	st.pyplot(plot_coefs(model=lasso_cv))
+	show_plot(plot_coefs(model=lasso_cv))
 	st.write(" ")
 	st.write("#")
 
@@ -728,7 +740,7 @@ if page_selector == 'Modélisation':
 	st.write(" ")
 
 	st.markdown('#### Évaluation de la random forest #1')
-	st.pyplot(print_perf(model=rf1))
+	show_plot(print_perf(model=rf1))
 	st.write("Avec les hyperparamètres de base, ce modèle est plus performant que ce que nous avons obtenu jusqu’à maintenant. Néanmoins, nous constatons aussi qu’il y a une différence importante entre les scores sur train et sur test. Vu les faibles MSE et MAPE sur train, il y a clairement du sur-apprentissage.")
 	st.write(" ")
 
@@ -736,7 +748,7 @@ if page_selector == 'Modélisation':
 
 	st.markdown('#### Importance des variables')
 	std = np.std([tree.feature_importances_ for tree in rf1.estimators_], axis=0)
-	st.pyplot(plot_coefs(model=rf1, std=std))
+	show_plot(plot_coefs(model=rf1, std=std))
 	st.write("#")
 
 #################### >> Random Forest #2 << ####################
@@ -746,7 +758,7 @@ if page_selector == 'Modélisation':
 	st.write("Nous allons nous intéresser aux variables les plus importantes. Après plusieurs essais, c'est avec ‘social’, ‘health’ et 'freedom' que nous obtenons le meilleur résultat. Afin de réduire l’overfitting, nous allons également régler le paramètre max_depth à 3.")
 
 	st.markdown('#### Évaluation de la random forest 2')
-	st.pyplot(print_perf(model=rf2, X_train=X_train.iloc[:,1:4], X_test=X_test.iloc[:,1:4]))
+	show_plot(print_perf(model=rf2, X_train=X_train.iloc[:,1:4], X_test=X_test.iloc[:,1:4]))
 	st.write("La lutte contre l’overfitting a porté ses fruits. Les résultats sur train et test sont assez équilibrés. En revanche la MSE et la MAPE restent assez élevées. Le pourcentage d'erreur absolue tourne autour de 8%.")
 
 	st.write(" ")
@@ -757,7 +769,7 @@ if page_selector == 'Modélisation':
 
 	st.markdown('#### Importance des variables')
 	std = np.std([tree.feature_importances_ for tree in rf2.estimators_], axis=0)
-	st.pyplot(plot_coefs(model=rf2, 
+	show_plot(plot_coefs(model=rf2, 
 		X_train=X_train.iloc[:,1:4], 
 		X_test=X_test.iloc[:,1:4], 
 		std=std))
@@ -770,13 +782,13 @@ if page_selector == 'Modélisation':
 	st.write("Afin d'améliorer encore notre modèle, nous avons utilisé un GridSearchCV sur la Random Forest. Les meilleurs paramètres qui ont été retenus sont les suivants : max_depth=6 et utilisation des 4 premières variables, à savoir 'gdp_cap', 'social', 'health' et 'freedom'.")
 	
 	st.markdown('#### Évaluation de la random forest 3')
-	st.pyplot(print_perf(model=rf3, X_train=X_train.iloc[:,:4], X_test=X_test.iloc[:,:4]))#
+	show_plot(print_perf(model=rf3, X_train=X_train.iloc[:,:4], X_test=X_test.iloc[:,:4]))#
 	st.write("Nous avons réussi à améliorer la performance du modèle. L'écart entre les échantillons d'entraînement et de test est meilleur et ne montre pas un sur-apprentissage manifeste. Les prédictions sont également plus précises qu'auparavant.")
 	st.write(" ")
 
 	st.markdown('#### Importance des variables')
 	std = np.std([tree.feature_importances_ for tree in rf3.estimators_], axis=0)
-	st.pyplot(plot_coefs(model=rf3, 
+	show_plot(plot_coefs(model=rf3, 
 		X_train=X_train.iloc[:,:4], 
 		X_test=X_test.iloc[:,:4], 
 		std=std))
@@ -788,7 +800,7 @@ if page_selector == 'Modélisation':
 	st.markdown('Ensemble de test, années 2020 et 2021')
 
 
-	st.pyplot(plot_error(model=rf3, X_train=X_train.iloc[:,:4], X_test=X_test.iloc[:,:4]))#
+	show_plot(plot_error(model=rf3, X_train=X_train.iloc[:,:4], X_test=X_test.iloc[:,:4]))#
 
 
 
@@ -826,15 +838,15 @@ if page_selector == 'À vous de jouer':
 
 			# Graph évaluation du modèle
 			st.markdown('#### Évaluation du modèle '+ model_selector)
-			st.pyplot(print_perf(model=model, X_train=XTR, X_test=XTE))
+			show_plot(print_perf(model=model, X_train=XTR, X_test=XTE))
 
 			# Graph coefficients
 			st.markdown('#### Importance des variables')
-			st.pyplot(plot_coefs(model=model, X_train=XTR, X_test=XTE))
+			show_plot(plot_coefs(model=model, X_train=XTR, X_test=XTE))
 
 			# Graph erreurs
 			st.markdown('####	 Scores prédits et scores réels, par région')
-			st.pyplot(plot_error(model=model, X_train=XTR, X_test=XTE))
+			show_plot(plot_error(model=model, X_train=XTR, X_test=XTE))
 
 
 	if model_selector == 'Ridge':
@@ -849,15 +861,15 @@ if page_selector == 'À vous de jouer':
 
 			# Graph évaluation du modèle
 			st.markdown('#### Évaluation du modèle '+ model_selector)
-			st.pyplot(print_perf(model=model, X_train=XTR, X_test=XTE))
+			show_plot(print_perf(model=model, X_train=XTR, X_test=XTE))
 
 			# Graph coefficients
 			st.markdown('#### Importance des variables')
-			st.pyplot(plot_coefs(model=model, X_train=XTR, X_test=XTE))
+			show_plot(plot_coefs(model=model, X_train=XTR, X_test=XTE))
 
 			# Graph erreurs
 			st.markdown('####	 Scores prédits et scores réels, par région')
-			st.pyplot(plot_error(model=model, X_train=XTR, X_test=XTE))
+			show_plot(plot_error(model=model, X_train=XTR, X_test=XTE))
 
 
 	if model_selector == 'Random Forest':
@@ -877,15 +889,15 @@ if page_selector == 'À vous de jouer':
 
 			# Graph évaluation du modèle
 			st.markdown('#### Évaluation du modèle '+ model_selector)
-			st.pyplot(print_perf(model=model, X_train=XTR, X_test=XTE))
+			show_plot(print_perf(model=model, X_train=XTR, X_test=XTE))
 
 			# Graph coefficients
 			st.markdown('#### Importance des variables')
-			st.pyplot(plot_coefs(model=model, X_train=XTR, X_test=XTE))
+			show_plot(plot_coefs(model=model, X_train=XTR, X_test=XTE))
 
 			# Graph erreurs
 			st.markdown('####	 Scores prédits et scores réels, par région')
-			st.pyplot(plot_error(model=model, X_train=XTR, X_test=XTE))
+			show_plot(plot_error(model=model, X_train=XTR, X_test=XTE))
 
 
 
